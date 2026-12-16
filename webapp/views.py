@@ -114,6 +114,15 @@ def get_asset_sri(file_path: str):
     raw base64-encoded digest, e.g. "sha384-TI/T2gDQjjlI4xu...".
     """
 
+    request_path = re.sub("//+", "/", file_path).lstrip("/")
+    redirect_record = (
+        db_session.query(Redirect)
+        .filter(Redirect.redirect_path == request_path)
+        .one_or_none()
+    )
+    if redirect_record:
+        abort(409, "SRI hashes are not available for redirected asset paths")
+
     asset_data = file_manager.fetch(file_path)
     if not asset_data:
         abort(404, f"No asset found for '{file_path}'")
@@ -126,9 +135,7 @@ def get_asset_sri(file_path: str):
             "url": f"https://assets.ubuntu.com/v1/{file_path}",
             "hashes": hashes,
             "integrity": (
-                f"sha384-{hashes['sha384']}"
-                if "sha384" in hashes
-                else None
+                f"sha384-{hashes['sha384']}" if "sha384" in hashes else None
             ),
         }
     )
