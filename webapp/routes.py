@@ -29,6 +29,7 @@ from webapp.views import (
     delete_token,
     get_asset,
     get_asset_info,
+    get_asset_sri,
     get_assets,
     get_redirect,
     get_redirects,
@@ -344,6 +345,7 @@ def campaign_operations(query):
 # Assets
 api_blueprint.add_url_rule("/", view_func=get_assets)
 api_blueprint.add_url_rule("/", view_func=create_asset, methods=["POST"])
+api_blueprint.add_url_rule("/sri/<path:file_path>", view_func=get_asset_sri)
 api_blueprint.add_url_rule("/<path:file_path>", view_func=get_asset)
 api_blueprint.add_url_rule(
     "/<path:file_path>", view_func=update_asset, methods=["PUT"]

@@ -53,6 +53,30 @@ class TestRoutes(unittest.TestCase):
             mock_fetch.assert_called_once_with("image.png")
             mock_headers.assert_called_once_with("image.png")
 
+    def test_sri_url_is_percent_encoded(self):
+        """
+        Reserved URL characters preserved in file suffixes (e.g. `#`, `?`)
+        must be percent-encoded in the returned asset URL
+        """
+        with unittest.mock.patch(
+            "webapp.views.file_manager.fetch"
+        ) as mock_fetch, unittest.mock.patch(
+            "webapp.views.db_session"
+        ) as mock_db_session:
+            mock_fetch.return_value = b"console.log('hi')"
+            mock_db_session.query.return_value.filter.return_value.one_or_none.return_value = (  # noqa: E501
+                None
+            )
+
+            response = self.client.get("/v1/sri/app.release%231%3Fx.js")
+
+            self.assertEqual(response.status_code, 200)
+            mock_fetch.assert_called_once_with("app.release#1?x.js")
+            self.assertEqual(
+                response.get_json()["url"],
+                "https://assets.ubuntu.com/v1/app.release%231%3Fx.js",
+            )
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -3,7 +3,7 @@ import re
 import uuid
 from datetime import datetime
 from distutils.util import strtobool
-from urllib.parse import unquote, urlparse
+from urllib.parse import quote, unquote, urlparse
 
 from webapp.config import config
 import requests
@@ -18,7 +18,7 @@ from webapp.lib.python_helpers import sanitize_like_input
 from webapp.integrations.trino_service import trino_cur
 from webapp.param_parser import parse_asset_search_params
 from webapp.lib.file_helpers import get_mimetype, remove_filename_hash
-from webapp.lib.http_helpers import set_headers_for_type
+from webapp.lib.http_helpers import get_sri_hashes, set_headers_for_type
 from webapp.lib.processors import ImageProcessor
 from webapp.models import Asset, Redirect, Token
 from webapp.services import (
@@ -95,11 +95,55 @@ def get_asset(file_path: str):
     # Set download filename
     response.headers["Content-Disposition"] = f"filename={filename}"
     # Cache all genuine assets forever
-    response.headers["Cache-Control"] = "max-age=31556926"
+    response.headers["Cache-Control"] = "max-age=31556926, immutable"
     response.headers["Last-Modified"] = last_modified
 
     # Set headers base on mime type
     response = set_headers_for_type(response)
+
+    return response
+
+
+def get_asset_sri(file_path: str):
+    """
+    Return Subresource Integrity (SRI) hashes for a single asset.
+
+    Consumed by other Canonical sites at build time to inject the correct
+    `integrity` attribute on <script> and <link> tags, instead of maintaining
+    hashes by hand. Only supported algorithms are returned; each value is a
+    raw base64-encoded digest, e.g. "sha384-TI/T2gDQjjlI4xu...".
+    """
+
+    request_path = re.sub("//+", "/", file_path).lstrip("/")
+    redirect_record = (
+        db_session.query(Redirect)
+        .filter(Redirect.redirect_path == request_path)
+        .one_or_none()
+    )
+    if redirect_record:
+        abort(409, "SRI hashes are not available for redirected asset paths")
+
+    asset_data = file_manager.fetch(file_path)
+    if not asset_data:
+        abort(404, f"No asset found for '{file_path}'")
+
+    hashes = get_sri_hashes(asset_data)
+
+    response = jsonify(
+        {
+            "file_path": file_path,
+            "url": f"https://assets.ubuntu.com/v1/{quote(file_path)}",
+            "hashes": hashes,
+            "integrity": (
+                f"sha384-{hashes['sha384']}" if "sha384" in hashes else None
+            ),
+        }
+    )
+
+    # Manifest is cacheable but must stay short-lived enough to reflect
+    # asset updates promptly.
+    response.headers["Cache-Control"] = "max-age=300"
+    response = set_headers_for_type(response, "application/json")
 
     return response
 
