@@ -3,7 +3,7 @@ import re
 import uuid
 from datetime import datetime
 from distutils.util import strtobool
-from urllib.parse import unquote, urlparse
+from urllib.parse import quote, unquote, urlparse
 
 from webapp.config import config
 import requests
@@ -132,7 +132,7 @@ def get_asset_sri(file_path: str):
     response = jsonify(
         {
             "file_path": file_path,
-            "url": f"https://assets.ubuntu.com/v1/{file_path}",
+            "url": f"https://assets.ubuntu.com/v1/{quote(file_path)}",
             "hashes": hashes,
             "integrity": (
                 f"sha384-{hashes['sha384']}" if "sha384" in hashes else None
