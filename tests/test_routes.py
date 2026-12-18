@@ -53,6 +53,20 @@ class TestRoutes(unittest.TestCase):
             mock_fetch.assert_called_once_with("image.png")
             mock_headers.assert_called_once_with("image.png")
 
+    @unittest.mock.patch("webapp.views.file_manager")
+    def test_filename_with_comma(self, file_manager):
+        file_manager.fetch.return_value = b"font data"
+        file_manager.headers.return_value = {
+            "last-modified": "Mon, 29 Jul 2024 17:29:55 GMT"
+        }
+
+        response = self.client.get("/v1/f1ea362b-Ubuntu[wdth,wght].woff2")
+
+        self.assertEqual(
+            response.headers["Content-Disposition"],
+            'inline; filename="Ubuntu[wdth,wght].woff2"',
+        )
+
 
 if __name__ == "__main__":
     unittest.main()

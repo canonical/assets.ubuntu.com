@@ -93,7 +93,7 @@ def get_asset(file_path: str):
     response = Response(asset_data, content_type=get_mimetype(filename))
 
     # Set download filename
-    response.headers["Content-Disposition"] = f"filename={filename}"
+    response.headers.set("Content-Disposition", "inline", filename=filename)
     # Cache all genuine assets forever
     response.headers["Cache-Control"] = "max-age=31556926"
     response.headers["Last-Modified"] = last_modified
